@@ -992,7 +992,14 @@ function sojuHit(p){      // 소주 아저씨는 탭(레버)이 아니라 아저
 const ADM_PW='1825';
 let admEl=null, admOpen=false, admLastTap=0, admWasPaused=false;
 function uiT(e){ return e.target===rkIn||(admEl&&admEl.contains(e.target)); }
+let admTitleN=0, admTitleT=0;
 function admTap(p){
+  if(!admOpen&&state==='title'){      // 타이틀: 오른쪽 상단 모서리를 0.6초 안에 3번 탭 → 관리자 모드 (그 탭은 게임 시작으로 넘어가지 않음)
+    if(!(p.x>=164&&p.y<=40)) return false;
+    const n=performance.now(); admTitleN=(n-admTitleT<600)?admTitleN+1:1; admTitleT=n; iconT=n;
+    if(admTitleN>=3){ admTitleN=0; admOpenUI(); }
+    return true;
+  }
   if(admOpen||state==='prologue'||state==='chance'||state==='title'||state==='over'||state==='clear') return false;
   if(!(p.x>=164&&p.x<=230&&p.y>=9&&p.y<=34)) return false;
   const n=performance.now(); if(n-admLastTap<450){ admLastTap=0; admOpenUI(); return true; } admLastTap=n; return false;
