@@ -365,7 +365,7 @@ const SHOP={
   map:'https://map.naver.com/p/entry/place/36314859?lng=127.3743088&lat=36.3505191&placePath=%2Fhome%3Ffrom%3Dmap%26fromPanelNum%3D1%26additionalHeight%3D76%26timestamp%3D202612101847%26locale%3Dko%26svcName%3Dmap_pcv5&entry=plt&searchType=place&c=15.00,0,0,0,dh',   // (현재 영수증에는 위치 버튼 없음 · 필요하면 다시 연결)
   dbRoot:'',                                   // 랭킹/설정 Firebase 하위 경로 (가게별로 분리: 예 'shopA'). 빈 값이면 최상위
   pro:['맥주 서브 한번 해볼까?'],   // 프롤로그 기본 대사 (1~2줄)
-  chIntro:['어이쿠, 기회를 다 쓰셨네!','여기가 크래프트피피!','대전 크래프트 맥주 맛집이죠!','맥주도 맥주지만!','페스츄리 피자가 \n진짜 끝내줍니다!','Bonus time! \n퀴즈 맞히면 라이프 +1'],
+  chIntro:['어이쿠, 기회를 다 쓰셨네!','여기가 크래프트피피!','대전 크래프트 맥주 맛집이죠!','맥주도 맥주지만!','페스츄리 피자가 \n진짜 끝내줍니다!','Bonus time! \n퀴즈 맞히면 라이프 +3'],
   chQuiz:[
   {q:'크래프트피피는\n 몇 년차 펍일까요?',o:['5년','8년','12년'],a:2},
   {q:'크래프트피피에서 무조건 먹어야 하는것은?',o:['페스츄리 피자','슈퍼 도리토스','오리지널 칩스'],a:0},
@@ -534,7 +534,7 @@ function chCapture(){ if(!chSnap) chSnap=document.createElement('canvas'); chSna
 let dying=0, rushOn=false;
 function bonusRush(){ return round===3&&!chanceUsed&&!tut&&roundLeft>0&&roundLeft<=12; }      // 3라운드 마지막 12초: SPEED UP 구간
 function gameOver(){
-  if(!chanceUsed&&!tut){ if(dying<=0){ dying=1.2; flashT=0.35; flashCol='#ff2a2a'; shakeT=0.6; } }      // 붉게 변한 손님(BAD) 연출을 보여준 뒤 기회 페이지로
+  if(!chanceUsed&&!tut){ if(dying<=0){ dying=1.2; flashT=0.35; flashCol='#ff2a2a'; shakeT=0.6; for(const c of customers) if(c.state==='angry') c.badShake=1.2; } }      // 붉게 변한 손님(BAD) 연출을 보여준 뒤 기회 페이지로
   else finish('over');
 }
 function badSfx(){      // BAD 판정 효과음: 하강 버저 + 쿵 + 거친 노이즈
@@ -585,7 +585,7 @@ function chBurstOn(){ return chPh===2&&chMode==='talk'&&chPage===CH_INTRO.length
 function chOv(k){ return Object.assign({},CHD,CHL[k]||{}); }
 function chSetText(s){
   chT=0; chTyped=0; chWait=0;
-  const ov=chOv(chKey), base=13, fe=Math.round(base*ov.ew/100), EM=['12년','페스츄리 피자','GO!GO!','LAST CALL!','Bonus time!','라이프 +1','목숨 +1','정답','맥주','대전','크래프트피피'];
+  const ov=chOv(chKey), base=13, fe=Math.round(base*ov.ew/100), EM=['12년','페스츄리 피자','GO!GO!','LAST CALL!','Bonus time!','라이프 +3','목숨 +3','정답','맥주','대전','크래프트피피'];
   if(chQ&&(chMode==='right'||chWrong.length>=2)) EM.unshift(chQ.o[chQ.a]);
   if(ov.em) String(ov.em).split(',').forEach(x=>{ x=x.trim(); if(x) EM.unshift(x); });
   chEM=EM; chRe=new RegExp('('+EM.map(q=>q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')');
@@ -682,8 +682,8 @@ function chanceTap(p){
 }
 function retryRound(){
   initAudio(); resetInputs(); paused=false; state='play';
-  fasterT=0; lives=1; roundLeft=ROUND_T; customers=[]; floaters=[]; parts=[]; combo=0; rush=null; rushDone=false; queue=[]; shakeT=0; flashT=0; overT=0;
-  beginRound(round); introPending=0; pendingTut=0; hold=0; holdCust=null;      // 같은 라운드를 목숨 1개로 다시 시작
+  fasterT=0; lives=3; roundLeft=ROUND_T; customers=[]; floaters=[]; parts=[]; combo=0; rush=null; rushDone=false; queue=[]; shakeT=0; flashT=0; overT=0;
+  beginRound(round); introPending=0; pendingTut=0; hold=0; holdCust=null;      // 같은 라운드를 목숨 3개로 다시 시작
   spawnT=1.0; bannerT=2.0; bannerText='ROUND '+round; bannerSub='LAST CHANCE! GO!GO!';
   if(sfxBus){ try{ sfxBus.gain.cancelScheduledValues(AC.currentTime); sfxBus.gain.setValueAtTime(1,AC.currentTime); }catch(e){} }
 }
@@ -1934,6 +1934,7 @@ function drawCustomer(c){
   const spr=SP.chars[c.sp]; if(!spr) return;
   const walking=(c.state==='walkin'||c.state==='leaving'||c.state==='pairexit'||c.state==='buddy');
   let sx=0; if(c.shake>0) sx=Math.round(Math.sin(c.shake*90)*3);
+  if(c.badShake>0&&c.state==='angry') sx=Math.round(Math.sin(c.badShake*110)*(1.5+2.5*Math.min(1,c.badShake/0.6)));      // BAD: 화난 손님이 덜덜 떨림
   if(c.kind==='crazy'&&c.state==='wait') sx+=Math.round(Math.sin(c.t*55)*2);      // 미친 손님: 덜덜 흔들림
   let bob=0;
   if(walking) bob=Math.floor(c.t*9)%2;
@@ -3079,7 +3080,7 @@ function arrive(c){
 }
 function timeout(c){
   if(c.kind==='pet'){ c.state='leaving'; floater(c.x,baseY-86,'BYE','#ff8a3d'); tone(220,0.2,'square',0.04,110); return; }
-  c.state='angry'; c.timer=0.8; c.expr='angry';
+  c.state='angry'; c.timer=0.8; c.expr='angry'; c.badShake=0.8;
   const g=glasses[c.lane];
   if(c.kind==='soju'){
     lives--; vib(VIB_LOSE); ST.bad++; shakeT=0.35; combo=0; floater(c.x,baseY-100,'BAD','#ff3b30',2);
@@ -3128,7 +3129,7 @@ function judge(i,forceBad){
     combo=0; ST.soso++; pay=SERVE_PAY; label=wrong?'NOT MILKO':'SO-SO'; col='#cfd6e0'; c.expr='meh';
     tone(330,0.15,'square',0.04,260);
   } else {
-    combo=0; lives--; vib(VIB_LOSE); ST.bad++; shakeT=0.35; label='BAD'; col='#ff3b30'; c.expr='angry';
+    combo=0; lives--; vib(VIB_LOSE); ST.bad++; shakeT=0.35; label='BAD'; col='#ff3b30'; c.expr='angry'; c.badShake=0.8;
     badSfx();
   }
   if(pay>0){ addSale(pay); const ix=g.kind==='milko'?4:i; ST.cups[ix]++; ST.base[ix]+=SERVE_PAY; }
@@ -3177,7 +3178,7 @@ function overflow(g,c){
   if(g.kind==='crazy'){ crazyGreat(g,c); return; }
   const hx=c.x;
   g.state='spill'; g.st=0; g.locked=true; lives--; vib(VIB_LOSE); ST.bad++; shakeT=0.35; combo=0;
-  c.state='angry'; c.timer=0.9; c.expr='angry';
+  c.state='angry'; c.timer=0.9; c.expr='angry'; c.badShake=0.9;
   floater(hx,baseY-98,'BAD','#ff3b30',1.5); floater(hx,baseY-110,'OVERFLOW!','#ff8a3d',1);
   badSfx();
   if(lives<=0) gameOver();
@@ -3444,7 +3445,7 @@ function update(dt){
   for(const f of floaters){f.life-=dt;f.y-=14*dt;}
   floaters=floaters.filter(f=>f.life>0);
   updateParts(dt);
-  if(dying>0) return;      // 마지막 목숨을 잃은 순간: 손님·잔 모두 멈춤
+  if(dying>0){ for(const c of customers) if(c.badShake>0) c.badShake-=dt; return; }      // 마지막 목숨을 잃은 순간: 손님·잔 모두 멈춤 (화난 손님만 떨림)
   if(state==='play'){
     if(pendingTut&&bannerT<=0) spawnTutorial();
     if(tut) updateTut(dt);
@@ -3482,7 +3483,7 @@ function update(dt){
   }
   if(state!=='title'){
     for(const c of customers){
-      c.t+=dt; if(c.shake>0) c.shake-=dt;
+      c.t+=dt; if(c.shake>0) c.shake-=dt; if(c.badShake>0) c.badShake-=dt;
       if(c.state==='walkin'){
         const d=c.tx-c.x, step=75*dt;
         if(Math.abs(d)<=step){c.x=c.tx;arrive(c);} else c.x+=Math.sign(d)*step;
