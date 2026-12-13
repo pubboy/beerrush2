@@ -1934,7 +1934,7 @@ function drawCustomer(c){
   const spr=SP.chars[c.sp]; if(!spr) return;
   const walking=(c.state==='walkin'||c.state==='leaving'||c.state==='pairexit'||c.state==='buddy');
   let sx=0; if(c.shake>0) sx=Math.round(Math.sin(c.shake*90)*3);
-  if(c.kind==='crazy'&&(c.state==='wait'||c.state==='walkin')) sx+=Math.round(Math.sin(c.t*55)*2);      // 미친 손님: 덜덜 흔들림
+  if(c.kind==='crazy'&&c.state==='wait') sx+=Math.round(Math.sin(c.t*55)*2);      // 미친 손님: 덜덜 흔들림
   let bob=0;
   if(walking) bob=Math.floor(c.t*9)%2;
   else if(c.kind==='crazy'&&c.state==='wait') bob=Math.floor(c.t*20)%2;
@@ -2142,14 +2142,14 @@ function drawLane(i){
   const gy=g.state==='slide'?gy0-g.st*28:gy0;
   const surf=g.state==='fill'?gy+G0-Math.min(1,total)*GH:gy+6;
   const pour=!streaming?null:()=>{
-    const white=g.kind==='milko'||(pouring&&g.pressT<FOAM_BURST), k=white?(B.dark?'wd':'w'):kind;
+    const white=g.kind==='milko', k=white?(B.dark?'wd':'w'):kind;
     const sw=Math.round(3+g.mult*1.8), e=glassWall(gx,gy,surf);
     fxStream(FXI['st_'+k],cx,top+SP.spoutY,surf+0.5,sw,t);
     fxSplash(FXI['sp0_'+k],FXI['sp1_'+k],cx,surf,Math.min(12+sw,e.rx*2-0.5),t);
   };
   if(g.state==='fill'||g.state==='slide'){
     let beer=g.beer, foam=g.foam;
-    if(pouring&&g.pressT<FOAM_BURST){ const m=Math.min(beer,g.pressBeer||0); beer-=m; foam+=m; }   // 처음 0.3초는 거품으로 보임 (실제 수치는 그대로)
+    // (예전: 처음 0.3초를 거품(흰색)으로 보여 줌 → 모양은 처음부터 맥주색으로 변경. 판정 수치는 그대로)
     ctx.save(); if(g.state==='slide') ctx.globalAlpha=clamp(1-g.st,0,1);
     shadow(); drawGlassAt(E,B,gx,gy,{beer,foam,fizz:!!pour},false,t,pour);
     ctx.restore();
@@ -3192,7 +3192,7 @@ function sojuSuccess(c){
 /* ---------------- 4라운드: 생맥주 케그 교체 ---------------- */
 const KEG_HOLD=0.5, KEG_ZONE=0.10, KEG_SPEED=[3.3,4.6];      // 길게 누르기 시간 / 초록 구간 반폭(0~1 중 가운데 0.5±) / 왼쪽·오른쪽 게이지 바늘 속도
 let kegOut=-1, kegPlan=[], kegHoldT=0, kegAirT=0, kegHinted=false;
-const keg={on:false,lane:0,t:0,stage:0,ph:-Math.PI/2,lock:0,ok:0,bad:0,done:false,endT:0,exit:0,fz:[0.5,0.5],fx:[]};
+const keg={on:false,lane:0,t:0,stage:0,ph:-Math.PI/2,lock:0,ok:0,bad:0,done:false,endT:0,exit:0,fz:[0.5,0.5],fx:[],pt:9,pa:0};
 function kegReset(){ kegOut=-1; kegPlan=[]; kegHoldT=0; kegAirT=0; keg.on=false; keg.exit=0; }
 function kegPlanRound(r){ kegReset(); if(r===4) kegPlan=[rnd(10,15),rnd(24,30)]; }      // 4라운드 시작 후 몇 초째에 터질지
 function kegTick(){
@@ -3209,10 +3209,11 @@ function kegAir(dt){      // 푸슈슉: 탭을 누르고 있는 동안 바람 �
   swoosh(3800,1500,0.2,0.07); if(AC) noiseHit(AC.currentTime,0.14,0.05,3200);
 }
 function kegStart(i){
-  keg.on=true; keg.lane=i; keg.t=0; keg.stage=0; keg.ph=-Math.PI/2; keg.lock=0; keg.ok=0; keg.bad=0; keg.done=false; keg.endT=0; keg.exit=0; keg.fz=[0.5,0.5]; keg.fx=[];
+  keg.on=true; keg.lane=i; keg.t=0; keg.stage=0; keg.ph=-Math.PI/2; keg.lock=0; keg.ok=0; keg.bad=0; keg.done=false; keg.endT=0; keg.exit=0; keg.fz=[0.5,0.5]; keg.fx=[]; keg.pt=9; keg.pa=0;
   kegHoldT=0; resetInputs(); glasses[i].needRelease=true;
   for(let k=0;k<LANES;k++) pourSnd(k,false,1,0,0.016);
   swoosh(500,3200,0.22,0.12); tone(220,0.12,'square',0.05,440,0); vib([30,20,30]);
+  noiseHit((AC?AC.currentTime:0),0.32,0.16,1800); tone(90,0.22,'sawtooth',0.10,45,0); swoosh(700,3600,0.3,0.10,0.14);
 }
 function kegEnd(){
   const i=keg.lane; keg.on=false; keg.exit=0; kegOut=-1; kegHoldT=0;
@@ -3222,13 +3223,14 @@ function kegEnd(){
 function kegPos(){ return 0.5+0.5*Math.sin(keg.ph); }
 function kegFx(x,y,n,cols){ for(let k=0;k<n;k++){ const a=Math.random()*Math.PI*2, sp=rnd(30,90); keg.fx.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-30,life:rnd(.4,.8),max:.8,col:pick(cols),sz:rnd(1.6,3.2)}); } }
 function kegTap(){
-  if(!keg.on||keg.done||keg.exit>0||keg.t<0.3||keg.lock>0) return;
+  if(!keg.on||keg.done||keg.exit>0||keg.t<KEG_IN||keg.lock>0) return;
   const p=kegPos();
   if(Math.abs(p-0.5)<=KEG_ZONE){
-    const gx=keg.stage===0?KG.L+12:KG.R-12;
+    const gx=keg.stage===0?KEGUI.gauge.L-12:KEGUI.gauge.R+12;
     keg.fz[keg.stage]=p; keg.ok=0.5; keg.bad=0; keg.stage++;
-    kegFx(gx,KG.cy,14,['#7cff7c','#fff','#ffd23f']);
-    tone(988,0.07,'square',0.05,null,0); tone(1319,0.12,'square',0.05,null,0.07); vib([25]);
+    kegFx(gx,KEGUI.gauge.cy,14,['#7cff7c','#fff','#ffd23f']);
+    kegClick(keg.stage>=2); keg.pt=0; keg.pa=keg.stage>=2?7:4.5;
+    tone(988,0.07,'square',0.05,null,0.08); tone(1319,0.12,'square',0.05,null,0.15); vib([25]);
     if(keg.stage>=2){ keg.done=true; keg.endT=1.0; kegFx(120,190,26,['#7cff7c','#ffd23f','#fff','#ff8ab0']);
       tone(784,0.1,'square',0.05,null,0.12);tone(988,0.1,'square',0.05,null,0.22);tone(1319,0.1,'square',0.05,null,0.32);tone(1568,0.3,'square',0.05,null,0.42); swoosh(2400,300,0.25,0.07,0.1); }
     else { keg.ph=-Math.PI/2; keg.lock=0.25; }
@@ -3236,17 +3238,50 @@ function kegTap(){
     keg.bad=0.45; keg.ok=0; keg.lock=0.45; tone(170,0.2,'sawtooth',0.06,80,0); vib([40]);
   }
 }
+/* 딸깍! 커플러가 찰칵 물리는 소리 (final=true 면 묵직한 '철컥-딸깍') */
+function kegClick(final){
+  tone(2600,0.018,'square',0.07,900,0); tone(320,0.06,'triangle',0.11,90,0.002); noiseHit((AC?AC.currentTime:0),0.025,0.10,3000);
+  tone(1900,0.016,'square',0.07,800,0.075); tone(240,0.05,'triangle',0.10,80,0.077);
+  if(final){ tone(150,0.16,'sawtooth',0.09,55,0.02); noiseHit((AC?AC.currentTime:0)+0.02,0.06,0.10,900); tone(1500,0.02,'square',0.06,700,0.15); tone(200,0.07,'triangle',0.12,60,0.152); }
+}
+/* 커플러·레버·손 쪽이 꾹 눌렸다가 튕김 (그림을 작은 칸으로 나눠 가운데는 크게, 가장자리는 0으로 밀어 이음새 없이) */
+function kegPushDraw(ox,iw,ih){
+  if(keg.pt>1.1) return;
+  const e=Math.exp(-5.5*keg.pt), dy=keg.pa*e*Math.cos(17*keg.pt), dx=keg.pa*0.35*e*Math.sin(28*keg.pt);
+  if(Math.abs(dy)<0.05&&Math.abs(dx)<0.05) return;
+  const CX=4, CY=3, X0=0, X1=240, Y0=190, Y1=426, k=IMG_KEG.height/H;
+  for(let y=Y0;y<Y1;y+=CY) for(let x=X0;x<X1;x+=CX){
+    const wx=Math.min(1,(x-X0)/45)*Math.min(1,(X1-x)/20), wy=Math.min(1,(y-Y0)/50)*Math.min(1,(Y1-y)/14), w=wx*wy; if(w<=0) continue;
+    const sx=(x-dx*w-ox)*k, sy=(y-dy*w)*k;
+    ctx.drawImage(IMG_KEG,sx,sy,CX*k,CY*k,x,y,CX,CY);
+  }
+}
 function kegUpdate(dt){
-  keg.t+=dt; if(keg.lock>0) keg.lock-=dt; if(keg.ok>0) keg.ok-=dt; if(keg.bad>0) keg.bad-=dt;
+  keg.t+=dt; keg.pt+=dt; if(keg.lock>0) keg.lock-=dt; if(keg.ok>0) keg.ok-=dt; if(keg.bad>0) keg.bad-=dt;
   for(const p of keg.fx){ p.life-=dt; p.vy+=140*dt; p.x+=p.vx*dt; p.y+=p.vy*dt; } keg.fx=keg.fx.filter(p=>p.life>0);
   if(keg.exit>0){ keg.exit-=dt; if(keg.exit<=0) kegEnd(); return; }
-  if(keg.done){ keg.endT-=dt; if(keg.endT<=0) keg.exit=0.25; return; }
-  keg.ph+=KEG_SPEED[keg.stage]*dt;
+  if(keg.done){ keg.endT-=dt; if(keg.endT<=0) keg.exit=KEG_OUT; return; }
+  if(keg.t>=KEG_IN) keg.ph+=KEG_SPEED[keg.stage]*dt;
 }
-/* 세로 반타원 게이지: 바늘이 위끝→아래끝으로 왕복, 가운데 초록 구간에서 탭. side=+1 왼쪽(둥근쪽이 오른쪽), -1 오른쪽 */
-const KG={cy:254,rx:31,ry:41,L:94,R:152};
+/*KEGUI-BEGIN*/
+/* 케그 화면 글자·게이지 배치 (편집기에서 정한 값). x,y=가로 중심·글자 윗선, s=크기, r=기울기° */
+const KEGUI={
+  title:{x:124,y:45.5,s:38,r:-5},        // KEG CHANGE!
+  sub:{x:126.5,y:106.5,s:17,r:0},          // 왼쪽 게이지부터! / 이번엔 오른쪽 게이지!
+  chip:{x:122.5,y:137.5,s:12,r:0},        // 맥주 이름 칩
+  pips:{x:122.5,y:174,s:8,r:0},         // 진행 점 2개 (s=점 반지름)
+  res:{x:125,y:96.5,s:32,r:0},          // MISS! / NICE! / FRESH KEG!
+  tap:{x:62,y:-13,s:18.5,r:0},          // TAP! (x=게이지 평평한 쪽에서 바깥으로 거리, y=게이지 중심 기준)
+  hint:{x:121.5,y:356.5,s:20,r:0},        // 바늘이 초록일 때 탭!
+  lbl:{x:12,y:3,s:11,r:0},            // LEFT / RIGHT (x=바깥으로, y=게이지 아래 끝 기준)
+  gauge:{cy:254,rx:36.5,ry:44.5,L:94,R:152}
+};
+function kegTx(str,o,col,x,y,s){      // 기울기 적용 글자: 가로 중심 x, 윗선 y
+  ctx.save(); ctx.translate(x,y+s/2); ctx.rotate(o.r*Math.PI/180); inkText(str,0,-s/2,col,s,Math.max(2.4,s*0.22)); ctx.restore();
+}
+/* 세로 반타원 게이지: 바늘이 위끝→아래끝으로 왕복, 가운데 초록 구간에서 탭. 평평한 쪽이 커플러(가운데)를 향함 */
 function kegGauge(idx){
-  const side=idx===0?-1:1, cx=idx===0?KG.L:KG.R, cy=KG.cy, rx=KG.rx, ry=KG.ry;
+  const G=KEGUI.gauge, side=idx===0?-1:1, cx=idx===0?G.L:G.R, cy=G.cy, rx=G.rx, ry=G.ry;
   const active=!keg.done&&keg.stage===idx, done=keg.stage>idx||(keg.done&&keg.stage>=idx), p=active?kegPos():(done?keg.fz[idx]:0.5);
   ctx.save(); ctx.translate(cx,cy); ctx.scale(side,1); ctx.globalAlpha=(active||done)?1:0.5;
   ctx.beginPath(); ctx.ellipse(0,0,rx,ry,0,-Math.PI/2,Math.PI/2); ctx.closePath(); ctx.fillStyle='#fff3d6'; ctx.fill(); ctx.lineWidth=2.6; ctx.lineJoin='round'; ctx.strokeStyle=INK; ctx.stroke();
@@ -3263,33 +3298,66 @@ function kegGauge(idx){
   ctx.restore();
   const mx=cx+side*10;
   if(done){ ctx.save(); ctx.lineWidth=5; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle=INK; ctx.beginPath(); ctx.moveTo(mx-9,cy+1); ctx.lineTo(mx-2,cy+9); ctx.lineTo(mx+11,cy-8); ctx.stroke(); ctx.lineWidth=2.6; ctx.strokeStyle='#3fbf4f'; ctx.stroke(); ctx.restore(); }
-  inkText(idx===0?'LEFT':'RIGHT',cx+side*12,cy+ry+3,active?'#ffd23f':'#fff3d6',11,2.8);
+  const Lb=KEGUI.lbl; kegTx(idx===0?'LEFT':'RIGHT',Lb,active?'#ffd23f':'#fff3d6',cx+side*Lb.x,cy+ry+Lb.y,Lb.s);
 }
+/* 글자·칩·점·게이지 (그림 위에 얹는 부분) — 편집기와 같은 코드 */
+function kegUI(){
+  const K=KEGUI, B=BEERS[keg.lane], G=K.gauge, showRes=keg.bad>0||keg.ok>0||keg.done;
+  kegTx('KEG CHANGE!',K.title,'#ffd23f',K.title.x,K.title.y,K.title.s);
+  if(!showRes) kegTx(keg.stage===0?'왼쪽 게이지부터!':'이번엔 오른쪽 게이지!',K.sub,'#fff3d6',K.sub.x,K.sub.y,K.sub.s);
+  { const o=K.chip, nm=B.name.join(' '), s=o.s; ctx.save(); ctx.font=s+'px PPPlate,sans-serif'; const w=ctx.measureText(nm).width+s*1.67, h=s*1.75;
+    ctx.translate(o.x,o.y+h/2); ctx.rotate(o.r*Math.PI/180); rrect(-w/2,-h/2,w,h,h/2); ctx.fillStyle=B.accent; ctx.fill(); ctx.lineWidth=Math.max(1.4,s*0.17); ctx.strokeStyle=INK; ctx.stroke();
+    inkText(nm,0,-s*0.48,INK,s*0.96,0); ctx.restore(); }
+  { const o=K.pips; ctx.save(); ctx.translate(o.x,o.y); ctx.rotate(o.r*Math.PI/180);
+    for(let k=0;k<2;k++){ ctx.beginPath(); ctx.arc(-o.s*1.5+k*o.s*3,0,o.s,0,7); ctx.fillStyle=keg.stage>k?'#3fbf4f':'#fff3d6'; ctx.fill(); ctx.lineWidth=Math.max(1.2,o.s*0.25); ctx.strokeStyle=INK; ctx.stroke(); } ctx.restore(); }
+  kegGauge(0); kegGauge(1);
+  if(!keg.done&&Math.floor(keg.t*5)%2===0){ const o=K.tap, sd=keg.stage===0?-1:1; kegTx('TAP!',o,'#ffd23f',(keg.stage===0?G.L:G.R)+sd*o.x,G.cy+o.y,o.s); }
+  if(!keg.done) kegTx('바늘이 초록일 때 탭!',K.hint,'#fff3d6',K.hint.x,K.hint.y,K.hint.s);
+  if(keg.bad>0) kegTx('MISS!',K.res,'#ff6a55',K.res.x,K.res.y,K.res.s);
+  if(keg.ok>0&&!keg.done) kegTx('NICE!',K.res,'#7cff7c',K.res.x,K.res.y,K.res.s);
+  if(keg.done){ const o=K.res, s2=o.s*1.07, pl=1+0.05*Math.sin(keg.t*12); ctx.save(); ctx.translate(o.x,o.y+s2/2); ctx.scale(pl,pl); ctx.translate(-o.x,-(o.y+s2/2)); kegTx('FRESH KEG!',o,'#7cff7c',o.x,o.y,s2); ctx.restore(); }
+}
+/*KEGUI-END*/
 function kegScene(){
-  const L=keg.lane, B=BEERS[L], jig=keg.bad>0?Math.sin(keg.t*70)*1.6:0;
-  const ell=(x,y,rx,ry,fill,lw)=>{ ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,7); if(fill){ ctx.fillStyle=fill; ctx.fill(); } if(lw){ ctx.lineWidth=lw; ctx.strokeStyle=INK; ctx.stroke(); } };
+  const jig=keg.bad>0?Math.sin(keg.t*70)*1.6:0;
   // 재미나이 케그 그림 (3:4 → 세로 꽉 채움, 좌우 잘림)
   ctx.fillStyle='#37495a'; ctx.fillRect(0,0,W,H);
-  if(IMG_KEG.width){ const ih=H, iw=H*IMG_KEG.width/IMG_KEG.height; ctx.save(); ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high'; ctx.drawImage(IMG_KEG,(W-iw)/2+jig*0.5,0,iw,ih); ctx.restore(); }
-  inkText('KEG CHANGE!',W/2,44,'#ffd23f',34,7);
-  const showRes=keg.bad>0||keg.ok>0||keg.done;
-  if(!showRes) inkText(keg.stage===0?'왼쪽 게이지부터!':'이번엔 오른쪽 게이지!',W/2,90,'#fff3d6',17,4.2);
-  { const nm=B.name.join(' '); ctx.font='12px PPPlate,sans-serif'; const w=ctx.measureText(nm).width+20; rrect(W/2-w/2,120,w,21,10.5); ctx.fillStyle=B.accent; ctx.fill(); ctx.lineWidth=2; ctx.strokeStyle=INK; ctx.stroke(); inkText(nm,W/2,124,INK,11.5,0); }
-  for(let k=0;k<2;k++){ ctx.beginPath(); ctx.arc(W/2-12+k*24,158,8,0,7); ctx.fillStyle=keg.stage>k?'#3fbf4f':'#fff3d6'; ctx.fill(); ctx.lineWidth=2; ctx.strokeStyle=INK; ctx.stroke(); }
-  kegGauge(0); kegGauge(1);
-  if(!keg.done&&Math.floor(keg.t*5)%2===0) inkText('TAP!',keg.stage===0?KG.L-68:KG.R+68,KG.cy-10,'#ffd23f',15,3.6);
-  if(!keg.done) inkText('바늘이 초록일 때 탭!',W/2,390,'#fff3d6',15,3.8);
-  if(keg.bad>0) inkText('MISS!',W/2,86,'#ff6a55',30,6.5);
-  if(keg.ok>0&&!keg.done) inkText('NICE!',W/2,86,'#7cff7c',30,6.5);
-  if(keg.done){ const s=1+0.05*Math.sin(keg.t*12); ctx.save(); ctx.translate(W/2,104); ctx.scale(s,s); inkText('FRESH KEG!',0,-18,'#7cff7c',32,7); ctx.restore(); }
+  if(IMG_KEG.width){ const ih=H, iw=H*IMG_KEG.width/IMG_KEG.height; ctx.save(); ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high'; ctx.drawImage(IMG_KEG,(W-iw)/2+jig*0.5,0,iw,ih); kegPushDraw((W-iw)/2+jig*0.5,iw,ih); ctx.restore(); }
+  kegUI();
   for(const p of keg.fx){ ctx.globalAlpha=clamp(p.life/(p.max*0.5),0,1); ctx.fillStyle=p.col; ctx.beginPath(); ctx.arc(p.x,p.y,p.sz,0,7); ctx.fill(); } ctx.globalAlpha=1;
 }
+/* 케그 교체 화면 전환: ① 터진 탭에서 김이 푸슉 + 화면 흔들림 ② 만화식 사선 줄무늬가 쓸고 지나가며 장면이 바뀌고 "KEG!" 글자가 스침. 돌아올 때는 줄무늬가 거꾸로 닫힘 */
+const KEG_IN=1.0, KEG_OUT=0.5, KEG_SK=0.3, KEG_NB=8;
+function kegBands(p,fn){           // p: 0..1 열린 정도. fn(x0,bw,h,down,r) 를 줄무늬마다 호출 (비스듬한 좌표 안에서)
+  const span=W+KEG_SK*H, bw=span/KEG_NB, x00=-KEG_SK*H/2;
+  for(let i=0;i<KEG_NB;i++){
+    let r=clamp(p*1.5-i*0.07,0,1); r=1-(1-r)*(1-r);
+    if(r<=0) continue;
+    fn(x00+i*bw,bw+1.5,r*H,(i&1)===0,r);
+  }
+}
 function drawKeg(){
-  const e1=Math.min(1,keg.t/0.25), ein=1-Math.pow(1-e1,3), out=keg.exit>0?keg.exit/0.25:1, k=Math.min(ein,out);
-  if(k<=0) return;
-  ctx.save(); ctx.beginPath(); ctx.arc(keg.lane*LW+30,tapTop,Math.hypot(W,H)*k,0,7); ctx.clip();
-  if(keg.bad>0) ctx.translate(Math.sin(keg.t*80)*1.8,0);
-  kegScene(); ctx.restore();
+  const out=keg.exit>0, p=out?clamp(keg.exit/KEG_OUT,0,1):clamp((keg.t-0.2)/0.75,0,1);
+  if(p>0){
+    ctx.save(); const m=ctx.getTransform(); ctx.transform(1,0,-KEG_SK,1,KEG_SK*H/2,0);
+    ctx.beginPath(); kegBands(p,(x0,bw,h,down)=>{ ctx.rect(x0,down?0:H-h,bw,h); }); ctx.clip(); ctx.setTransform(m);
+    if(keg.bad>0) ctx.translate(Math.sin(keg.t*80)*1.8,0);
+    kegScene(); ctx.restore();
+    if(p<1){   // 줄무늬 앞쪽 가장자리(잉크선)
+      ctx.save(); ctx.transform(1,0,-KEG_SK,1,KEG_SK*H/2,0);
+      kegBands(p,(x0,bw,h,down,r)=>{ if(r>=1) return; const y=down?h:H-h; ctx.fillStyle=INK; ctx.fillRect(x0,y-1.4,bw,2.8); ctx.fillStyle='#ffd23f'; ctx.fillRect(x0,y-0.5,bw,1); });
+      ctx.restore(); }
+  }
+  if(!out&&keg.t<1.15){
+    const tx=keg.lane*LW+30, ty=tapTop+34, tt=clamp(keg.t/0.9,0,1);
+    if(tt<1){ ctx.save();   // 김 (푸슉)
+      for(let k=0;k<14;k++){ const a=-Math.PI/2+((k%7)/6-0.5)*2.6+(k>6?0.18:0), d=(1-Math.pow(1-tt,2))*(38+(k%3)*14), r=5+tt*(17+(k%4)*4);
+        ctx.globalAlpha=(1-tt)*0.9; ctx.beginPath(); ctx.arc(tx+Math.cos(a)*d,ty+Math.sin(a)*d-tt*10,r,0,7); ctx.fillStyle='#fff'; ctx.fill(); ctx.lineWidth=1.4; ctx.strokeStyle=INK; ctx.stroke(); }
+      ctx.restore(); }
+    const kt=keg.t-0.12;   // KEG! 글자 (뿅 튀어나왔다 사라짐)
+    if(kt>0){ const q=clamp(kt/0.2,0,1)-1, pop=0.35+0.65*(1+2.7*q*q*q+1.7*q*q), al=clamp((1.1-keg.t)/0.15,0,1);
+      ctx.save(); ctx.globalAlpha=al; ctx.translate(W/2,H*0.48); ctx.rotate(-0.15); ctx.scale(pop,pop); inkText('KEG!',0,-27,'#ffd23f',54,9.5); ctx.restore(); }
+  }
 }
 /* 터진 탭: 푸슈슉 바람 + 길게 누르기 진행 표시 */
 function drawKegAir(i,x0,cx,top){
@@ -3460,6 +3528,7 @@ function render0(){
   ctx.fillStyle='#000'; ctx.fillRect(0,0,W,H);
   ctx.save();
   if(shakeT>0) ctx.translate(Math.round((Math.random()-0.5)*5),Math.round((Math.random()-0.5)*5));
+  if(keg.on&&keg.exit<=0&&keg.t<0.5){ const a=(1-keg.t/0.5)*3.2; ctx.translate((Math.random()*2-1)*a,(Math.random()*2-1)*a); }   // 케그 터짐: 화면 흔들림
   drawWall();
   if(XMAS&&state!=='title') drawXmasGarland();
   // drawQueue();      // 3라운드 배경에서 줄 서 있는 손님들(어두운 실루엣)은 표시하지 않음. 다음 손님 순서 정하는 로직(queue)은 그대로
