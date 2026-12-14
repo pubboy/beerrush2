@@ -1162,7 +1162,7 @@ function admTier(body){
   const st=ah('div','min-height:22px;margin:6px 0');
   const say=(m,bad)=>{ st.textContent=m; st.style.color=bad?'#ff7a7a':'#8fe28f'; };
   body.append(ah('div','color:#d8c7a8;font-size:12px','※ 등급이 되기 위한 최소 매출(원)입니다. 위 등급일수록 큰 금액이어야 해요. 저장하면 다음 게임부터 등급·영수증·랭킹표·쿠폰(BEERTENDER 이상)에 적용되고, 랭킹표의 예전 기록도 새 기준으로 등급이 다시 계산돼 보여요.'));
-  const NAMES=['ROOKIE','BEERTENDER','PUB MASTER','TAP ROBOT','KEG KING','BEER GOD'], inps=[], pv=[];
+  const NAMES=['ROOKIE','BEERTENDER','MANAGER','PUB MASTER','TAP ROBOT','KEG KING','BEER GOD'], inps=[], pv=[];
   const fmt=v=>{ const n=Math.round(+v); return isFinite(n)&&n>0?n.toLocaleString('en-US')+'원':''; };
   NAMES.forEach((nm,i)=>{
     body.append(ah('div','color:#ffe27a;font-size:13px;margin-top:4px',nm+' 최소 매출'));
@@ -1173,14 +1173,14 @@ function admTier(body){
   });
   body.append(ah('div','color:#d8c7a8;font-size:12px;margin-bottom:4px','NEWBIE는 ROOKIE 기준 미만입니다.'));
   const save=async()=>{
-    const cfg={t1:+inps[0].value,t2:+inps[1].value,t3:+inps[2].value,t4:+inps[3].value,t5:+inps[4].value,t6:+inps[5].value};
-    if([cfg.t1,cfg.t2,cfg.t3,cfg.t4,cfg.t5,cfg.t6].some(v=>!(v>=1))){ say('모든 칸에 금액을 입력해 주세요',1); return; }
-    if(!(cfg.t1<cfg.t2&&cfg.t2<cfg.t3&&cfg.t3<cfg.t4&&cfg.t4<cfg.t5&&cfg.t5<cfg.t6)){ say('위 등급일수록 금액이 커야 해요 (ROOKIE < BEERTENDER < PUB MASTER < TAP ROBOT < KEG KING < BEER GOD)',1); return; }
+    const cfg={t1:+inps[0].value,t2:+inps[1].value,t3:+inps[2].value,t4:+inps[3].value,t5:+inps[4].value,t6:+inps[5].value,t7:+inps[6].value};
+    if([cfg.t1,cfg.t2,cfg.t3,cfg.t4,cfg.t5,cfg.t6,cfg.t7].some(v=>!(v>=1))){ say('모든 칸에 금액을 입력해 주세요',1); return; }
+    if(!(cfg.t1<cfg.t2&&cfg.t2<cfg.t3&&cfg.t3<cfg.t4&&cfg.t4<cfg.t5&&cfg.t5<cfg.t6&&cfg.t6<cfg.t7)){ say('위 등급일수록 금액이 커야 해요 (ROOKIE < BEERTENDER < MANAGER < PUB MASTER < TAP ROBOT < KEG KING < BEER GOD)',1); return; }
     if(!tierApplyCfg(cfg)){ say('금액을 확인해 주세요',1); return; }
     say('저장 중...'); try{ await tierSaveCfg(cfg); say('저장했어요! 다음 게임부터 바로 적용돼요'); }catch(e){ say('서버 저장 실패: '+((e&&e.message)||e)+' (이 기기에는 적용됨)',1); }
   };
   body.append(abtn('저장',A_B,save),
-    abtn('기본값으로 되돌리기',A_R,()=>admConfirm('등급 기준 매출을\n처음 기본값으로 되돌릴까요?',async()=>{ const d={t1:TIER_DEF[0],t2:TIER_DEF[1],t3:TIER_DEF[2],t4:TIER_DEF[3],t5:TIER_DEF[4],t6:TIER_DEF[5]}; tierApplyCfg(d); try{ await tierSaveCfg(d); }catch(e){} admMain('tier'); },'되돌리기')),
+    abtn('기본값으로 되돌리기',A_R,()=>admConfirm('등급 기준 매출을\n처음 기본값으로 되돌릴까요?',async()=>{ const d={t1:TIER_DEF[0],t2:TIER_DEF[1],t3:TIER_DEF[2],t4:TIER_DEF[3],t5:TIER_DEF[4],t6:TIER_DEF[5],t7:TIER_DEF[6]}; tierApplyCfg(d); try{ await tierSaveCfg(d); }catch(e){} admMain('tier'); },'되돌리기')),
     st);
 }
 function admRcp(body){      // 영수증 누적 발급수 (모든 등급 = 게임 플레이 횟수)
@@ -1860,7 +1860,7 @@ function logoSticker(){ if(LOGOX) return LOGOX; const im=IMG_TLOGO, u=im.width/1
   g.globalAlpha=1; const dark=sil('#231614');
   grow(dark,5.6*u,4*u); grow(dark,5.6*u,0); grow(sil('#ffffff'),3.8*u,0); grow(dark,1.2*u,0); g.drawImage(im,P,P);
   return LOGOX={c:out,P}; }
-const GAME_VER='2.9';      // 게임 버전: 코드를 수정해 올릴 때마다 0.1씩 올림 (2.9 다음은 3.0)
+const GAME_VER='3.0';      // 게임 버전: 코드를 수정해 올릴 때마다 0.1씩 올림 (2.9 다음은 3.0)
 function roundTag(){ return round>4?'ROUND '+round:'ROUND '+round+'/4'; }
 function drawTitle(){
   if(t-ttlSeen>0.3||t<ttlSeen||!SP.ready) ttl0=t; ttlSeen=t;      // 그림이 다 준비된 뒤부터 등장 연출
@@ -2470,16 +2470,16 @@ function drawOverlay(){
 }
 
 /* 등급 기준 매출 (관리자 모드에서 변경 가능. Firebase /config/tier 또는 이 기기 저장소). 등급 이름은 고정, 금액만 변경 */
-const TIER_DEF=[100000,250000,500000,1000000,1500000,2000000];      // 기본값: ROOKIE 10만 / BEERTENDER 25만 / PUB MASTER 50만 / TAP ROBOT 100만 / KEG KING 150만 / BEER GOD 200만 이상
+const TIER_DEF=[100000,250000,350000,500000,1000000,1500000,2000000];      // 기본값: ROOKIE 10만 / BEERTENDER 25만 / MANAGER 35만 / PUB MASTER 50만 / TAP ROBOT 100만 / KEG KING 150만 / BEER GOD 200만 이상
 let TIER_MIN=TIER_DEF.slice();
-function rankTier(v){ let n=0; for(let i=0;i<TIER_MIN.length;i++) if(v>=TIER_MIN[i]) n=i+1; return n; }      // 0=NEWBIE … 6=BEER GOD
+function rankTier(v){ let n=0; for(let i=0;i<TIER_MIN.length;i++) if(v>=TIER_MIN[i]) n=i+1; return n; }      // 0=NEWBIE … 7=BEER GOD
 function tierApplyCfg(c){
   try{
     if(!c||typeof c!=='object') return false;
-    if(c.t6==null) return false;      // 예전(등급 5개) 저장값은 칸 수가 달라 쓰지 않음 → 새 기본값. 관리자 모드에서 다시 저장하면 됨
-    const a=[c.t1,c.t2,c.t3,c.t4,c.t5,c.t6].map(v=>Math.round(+v));
+    if(c.t7==null) return false;      // 예전(등급 5개) 저장값은 칸 수가 달라 쓰지 않음 → 새 기본값. 관리자 모드에서 다시 저장하면 됨
+    const a=[c.t1,c.t2,c.t3,c.t4,c.t5,c.t6,c.t7].map(v=>Math.round(+v));
     if(a.some(v=>!isFinite(v)||v<1||v>99999999)) return false;
-    for(let i=1;i<6;i++) if(a[i]<=a[i-1]) return false;      // 위 등급일수록 커야 함
+    for(let i=1;i<7;i++) if(a[i]<=a[i-1]) return false;      // 위 등급일수록 커야 함
     TIER_MIN=a; return true;
   }catch(e){ return false; }
 }
@@ -2645,7 +2645,7 @@ async function rcpIssue(){
 const RK_COL=['#9a9aa6','#7cff7c','#5ec8ff','#ff8ae0','#ffd23f','#ff7a3d'];      // 랭킹 화면용 등급 표기(줄임)와 색
 const rbHue=(h)=>'hsl('+(((h%360)+360)%360|0)+',100%,62%)';
 function rbGrad(x,w,sp,ph,l){ const g=ctx.createLinearGradient(x,0,x+Math.max(1,w),0); for(let k=0;k<=6;k++) g.addColorStop(k/6,'hsl('+(((t*sp+ph+k*60)%360+360)%360|0)+',100%,'+(l||62)+'%)'); return g; }      // 가로로 흐르는 무지개 그라데이션
-const RKD=['#8a7a68','#2f9a4a','#2a6ac8','#e0287a','#c98a00','#7a3fe0','#d6501a'];      // 크림 종이 위에서 읽히는 등급 색
+const RKD=['#8a7a68','#2f9a4a','#2a6ac8','#14958a','#e0287a','#c98a00','#7a3fe0','#d6501a'];      // 크림 종이 위에서 읽히는 등급 색
 function ptext(str,x,y,col,s2,al){      // 만화풍 글자(영문·숫자 Luckiest Guy). s2=1 작은 글자 / 2 큰 글자. 맨 앞 ₩ 는 W 에 가로줄 두 개로 그림
   ctx.save(); ctx.font=(s2>=2?17:8.6)+'px PPPlate,'+KFONT; ctx.textBaseline='alphabetic'; ctx.fillStyle=col; const by=y+(s2>=2?12.6:6.4);
   if(str[0]==='₩'){
@@ -2660,17 +2660,17 @@ function ptext(str,x,y,col,s2,al){      // 만화풍 글자(영문·숫자 Lucki
 function ptw(str,s2){ ctx.save(); ctx.font=(s2>=2?17:8.6)+'px PPPlate,'+KFONT; const cap=s2>=2?12.4:6.2; const w=str[0]==='₩'?ctx.measureText('W'+str.slice(1)).width+cap*0.12:ctx.measureText(str).width; ctx.restore(); return w; }
 function pkor(str,x,y,col,size,al){ ctx.save(); ctx.font=size+'px '+KFONT; ctx.textBaseline='alphabetic'; ctx.textAlign=al==='r'?'right':(al==='c'?'center':'left'); ctx.fillStyle=col; ctx.fillText(str,x,y+size*0.82); ctx.restore(); }
 function rkTierText(str,tr,x,y,al){      // 랭킹표·등록 팝업의 등급 글씨. BEER GOD은 글자마다 무지개색이 흐름(짙은 테두리)
-  str=String(str); if(tr<6) return ptext(str,x,y,RKD[tr],1,al);
+  str=String(str); if(tr<7) return ptext(str,x,y,RKD[tr],1,al);
   ctx.save(); ctx.font='8.6px PPPlate,'+KFONT; ctx.textBaseline='alphabetic'; ctx.textAlign='left'; ctx.lineJoin='round';
   const w=ctx.measureText(str).width; let cx=al==='r'?x-w:(al==='c'?x-w/2:x); const by=y+6.4;
   for(let i=0;i<str.length;i++){ const ch=str[i], cw=ctx.measureText(ch).width; ctx.lineWidth=2.2; ctx.strokeStyle=INK; ctx.strokeText(ch,cx,by); ctx.fillStyle=rbHue(t*150+i*34); ctx.fillText(ch,cx,by); cx+=cw; }
   ctx.restore();
 }
-function rankOf(v){ return ['NEWBIE','ROOKIE','BEERTENDER','PUB MASTER','TAP ROBOT','KEG KING','BEER GOD'][rankTier(v)]; }
+function rankOf(v){ return ['NEWBIE','ROOKIE','BEERTENDER','MANAGER','PUB MASTER','TAP ROBOT','KEG KING','BEER GOD'][rankTier(v)]; }
 let fanfareDone=false;
 function rankFanfare(T){
   const g=rankTier(tips);
-  if(g<3||state==='over'){      // 게임오버는 랭크와 상관없이 항상 게임오버 사운드(슬픈 하강음) / 펍마스터 미만 클리어는 밝은 상승음 - 영수증 출력이 끝날 때까지
+  if(g<4||state==='over'){      // 게임오버는 랭크와 상관없이 항상 게임오버 사운드(슬픈 하강음) / 펍마스터 미만 클리어는 밝은 상승음 - 영수증 출력이 끝날 때까지
     const endAt=Math.max(0.9,T), over=(state==='over'), tail=over?0.55:0.35;
     const seq=over?[523,494,440,392,349,330,294,262,247,220]:[392,523,659,784,659,784,1047,784,1047,1319];
     if(over){      // 우울한 단조 멜로디 (높은 음역, 부드러운 파형): 음마다 아래로 처지고, 마지막은 A단조 화음
@@ -2687,14 +2687,14 @@ function rankFanfare(T){
     else { tone(1047,tail,'square',0.05,null,e); tone(1319,tail,'square',0.05,null,e); tone(1568,tail,'square',0.05,null,e); tone(523,tail,'triangle',0.06,null,e); }
     return;
   }
-  const endAt=Math.max(0.9,T), tail=g>=4?0.42:0.3;
-  const base=g>=4?[523,659,784,1047,1319,1568,2093]:[523,659,784,1047,1319];
+  const endAt=Math.max(0.9,T), tail=g>=5?0.42:0.3;
+  const base=g>=5?[523,659,784,1047,1319,1568,2093]:[523,659,784,1047,1319];
   const n=Math.max(4,Math.floor((endAt-tail)/0.075)), step=(endAt-tail)/n;
-  for(let i=0;i<n;i++){ const f=base[i%base.length]*(i>=base.length&&g>=4&&i%base.length<2?1:1), d=i*step;
+  for(let i=0;i<n;i++){ const f=base[i%base.length]*(i>=base.length&&g>=5&&i%base.length<2?1:1), d=i*step;
     tone(f,Math.min(0.09,step*1.2),'square',0.045,null,d); if(i%2===0) tone(f/2,Math.min(0.1,step*1.3),'triangle',0.045,null,d); }
   const e=endAt-tail;
   tone(1047,tail,'square',0.05,null,e); tone(1319,tail,'square',0.05,null,e); tone(1568,tail,'square',0.05,null,e); tone(523,tail,'triangle',0.07,null,e);
-  if(g>=4){ tone(2093,tail,'square',0.04,null,e); tone(784,tail,'triangle',0.05,null,e); }
+  if(g>=5){ tone(2093,tail,'square',0.04,null,e); tone(784,tail,'triangle',0.05,null,e); }
 }
 /* ===================== 랭킹 (도트 UI + Firebase Realtime Database REST) ===================== */
 const FB_URL='https://beer-pouring-game-default-rtdb.asia-southeast1.firebasedatabase.app';      // ★ 여기에 Firebase Realtime Database 주소 입력. 예) 'https://내프로젝트-default-rtdb.asia-southeast1.firebasedatabase.app'  (비워두면 이 기기 안에서만 저장)
@@ -2821,13 +2821,13 @@ function drawRank(){
   if(rk.mode==='reg') rkPlaceIn();
   const korText=pkor;
   ctx.globalAlpha=0.78; R(0,0,W,H,'#1a0e0a'); ctx.globalAlpha=1;
-  const r=rkRects(), P=r.panel, MUT='#8a7a68', TINT=['#e6e0d2','#cfeccf','#cfe0f8','#f9cfe3','#ffe9a0','#e3d4fb','#ffd7bd'];
+  const r=rkRects(), P=r.panel, MUT='#8a7a68', TINT=['#e6e0d2','#cfeccf','#cfe0f8','#c9f0eb','#f9cfe3','#ffe9a0','#e3d4fb','#ffd7bd'];
   rkPanel(P);
   if(rk.mode==='reg'){
     inkText('랭킹등록',W/2,P.y+9,'#f4c44e',21,4.4);
     korText('이번 매출',P.x+16,P.y+40,INK,14,'l'); pt(won(tips),P.x+P.w-16,P.y+37.6,'#2f9a4a',20,'r');
     { const tn=rankOf(tips), tr=rankTier(tips); ctx.font='8.6px PPPlate,'+KFONT; const w=ptw(tn,1)+18, px=P.x+P.w-16-w, py=P.y+59;
-      rrect(px,py,w,16,8); if(tr>=6){ ctx.fillStyle=rbGrad(px,w,120,0,84); } else ctx.fillStyle=TINT[tr]; ctx.fill(); ctx.lineWidth=1.3; ctx.strokeStyle=INK; ctx.stroke();
+      rrect(px,py,w,16,8); if(tr>=7){ ctx.fillStyle=rbGrad(px,w,120,0,84); } else ctx.fillStyle=TINT[tr]; ctx.fill(); ctx.lineWidth=1.3; ctx.strokeStyle=INK; ctx.stroke();
       rkTierText(tn,tr,px+w/2,py+4.2,'c'); }
     korText('등급',P.x+16,P.y+60,INK,14,'l');
     korText('닉네임 (한글 6자 길이까지)',P.x+16,P.y+77,MUT,11.5,'l');
@@ -2844,10 +2844,10 @@ function drawRank(){
     { const g=r.guide, on=!!rk.guide; rrect(g.x,g.y+1.6,g.w,g.h,9); ctx.fillStyle=INK; ctx.fill(); rrect(g.x,g.y,g.w,g.h,9); ctx.fillStyle=on?'#f4c44e':'#fff4de'; ctx.fill(); ctx.lineWidth=1.3; ctx.strokeStyle=INK; ctx.stroke();
       const lb=on?'순위':'등급표'; ctx.save(); ctx.font='12px '+KFONT; const lw=ctx.measureText(lb).width; ctx.restore(); korText(lb,g.x+g.w/2,g.y+(g.h-12*1.0)/2+0.3,INK,12,'c'); }
     if(rk.guide){      // 등급표: 6개 등급 카드 (위 등급부터). 내 등급은 영수증에서 열었을 때 깜빡이는 빨간 테두리
-      const NM=['NEWBIE','ROOKIE','BEERTENDER','PUB MASTER','TAP ROBOT','KEG KING','BEER GOD'], mine=over?rankTier(tips):-1;
-      let gy=P.y+34; const gap=3, gh=Math.min(40,Math.floor((bottom-gy-gap*6)/7));
-      [6,5,4,3,2,1,0].forEach(k=>{ const mn=k?TIER_MIN[k-1]:0, isMe=(k===mine), bl=Math.floor(t*3)%2;
-        rrect(L,gy,RW,gh,9); if(k>=6) ctx.fillStyle=rbGrad(L,RW,120,0,84); else ctx.fillStyle=TINT[k]; ctx.fill(); ctx.lineWidth=isMe&&bl?2.2:1.4; ctx.strokeStyle=isMe&&bl?'#e5472f':INK; ctx.stroke();
+      const NM=['NEWBIE','ROOKIE','BEERTENDER','MANAGER','PUB MASTER','TAP ROBOT','KEG KING','BEER GOD'], mine=over?rankTier(tips):-1;
+      let gy=P.y+34; const gap=3, gh=Math.min(40,Math.floor((bottom-gy-gap*7)/8));
+      [7,6,5,4,3,2,1,0].forEach(k=>{ const mn=k?TIER_MIN[k-1]:0, isMe=(k===mine), bl=Math.floor(t*3)%2;
+        rrect(L,gy,RW,gh,9); if(k>=7) ctx.fillStyle=rbGrad(L,RW,120,0,84); else ctx.fillStyle=TINT[k]; ctx.fill(); ctx.lineWidth=isMe&&bl?2.2:1.4; ctx.strokeStyle=isMe&&bl?'#e5472f':INK; ctx.stroke();
         ctx.save(); ctx.translate(L+12,gy+gh/2-6.4*1.55+(isMe?-3:1)); ctx.scale(1.55,1.55); rkTierText(NM[k],k,0,0,'l'); ctx.restore();
         pt(won(mn),RT-34,gy+(gh-12*0.72)/2,INK,12,'r'); korText(k?'이상':'부터',RT-30,gy+(gh-12)/2,MUT,11,'l');
         if(isMe){ korText('내 등급',L+12,gy+gh-12.5,'#d6381f',10,'l'); }
@@ -2888,9 +2888,9 @@ function drawRank(){
       }
       if(withChips){
         cy+=8; ctx.save(); ctx.font='11px '+KFONT; korText('등급 기준',L+2,cy,MUT,11,'l'); ctx.restore(); cy+=14;
-        const NM=['NEWBIE','ROOKIE','BEERTENDER','PUB MASTER','TAP ROBOT','KEG KING','BEER GOD'], cw=(RW-4)/2;
-        [6,5,4,3,2,1,0].forEach((k,j)=>{ const x=L+(j%2)*(cw+4), y=cy+((j/2)|0)*26, mn=k?TIER_MIN[k-1]:0;
-          rrect(x,y,cw,23,8); ctx.fillStyle=k>=6?rbGrad(x,cw,120,0,84):TINT[k]; ctx.fill(); ctx.lineWidth=1.2; ctx.strokeStyle=INK; ctx.stroke();
+        const NM=['NEWBIE','ROOKIE','BEERTENDER','MANAGER','PUB MASTER','TAP ROBOT','KEG KING','BEER GOD'], cw=(RW-4)/2;
+        [7,6,5,4,3,2,1,0].forEach((k,j)=>{ const x=L+(j%2)*(cw+4), y=cy+((j/2)|0)*26, mn=k?TIER_MIN[k-1]:0;
+          rrect(x,y,cw,23,8); ctx.fillStyle=k>=7?rbGrad(x,cw,120,0,84):TINT[k]; ctx.fill(); ctx.lineWidth=1.2; ctx.strokeStyle=INK; ctx.stroke();
           rkTierText(NM[k],k,x+cw/2,y+3.5,'c'); pt(won(mn)+'~',x+cw/2,y+13.5,MUT,8.4,'c'); });
       }
     } else if(!over&&rk.state==='err'){ korText('서버에 연결할 수 없어요',W/2,bottom-14,'#d6381f',12,'c'); }
@@ -2951,19 +2951,19 @@ function drawReceipt(opt){
     // 합계
     if(dr){ korText('최종 매출',L,y+1,INK,12,'l'); } y+=16;
     if(dr){ text(won(tips),Rr,y,RED,2,'r'); R(L,y+17,Rr-L,1,INK); R(L,y+19,Rr-L,1,INK); } y+=24;
-    const rank=rankOf(tips), tier=rankTier(tips);      // 배너: PUB MASTER=진분홍(효과 없음) / TAP ROBOT=금색+반짝임 / KEG KING=보라+반짝임 / BEER GOD=무지개+현란한 반짝임
+    const rank=rankOf(tips), tier=rankTier(tips);      // 배너: MANAGER=청록(효과 없음) / PUB MASTER=진분홍(효과 없음) / TAP ROBOT=금색+반짝임 / KEG KING=보라+반짝임 / BEER GOD=무지개+현란한 반짝임
     if(dr){      // 랭크 배너: 둥근 도장 + 굵은 글씨
-      const bw=Rr-L, bh=22, bx=L, god=tier>=6;
-      const bcol=god?rbGrad(bx,bw,120,0,60):['#b9b2a4','#5cc46a','#5aa0e8','#ef5a9c','#f5c030','#8e5cf0'][tier];
+      const bw=Rr-L, bh=22, bx=L, god=tier>=7;
+      const bcol=god?rbGrad(bx,bw,120,0,60):['#b9b2a4','#5cc46a','#5aa0e8','#1fb5a8','#ef5a9c','#f5c030','#8e5cf0'][tier];
       ctx.save(); ctx.lineJoin='round'; ctx.fillStyle=INK; rrect(bx,y+1.6,bw,bh,8); ctx.fill();
       rrect(bx,y,bw,bh,8); ctx.fillStyle=bcol; ctx.fill(); ctx.lineWidth=1.6; ctx.strokeStyle=INK; ctx.stroke();
       rrect(bx+2.6,y+2.6,bw-5.2,bh-5.2,5.5); ctx.lineWidth=0.8; ctx.strokeStyle='rgba(35,22,20,.55)'; ctx.stroke();
       ctx.font='15px PPPlate,'+KFONT; ctx.textAlign='center'; ctx.textBaseline='alphabetic'; const rm=ctx.measureText(rank), ty=y+bh/2+(rm.actualBoundingBoxAscent-rm.actualBoundingBoxDescent)/2;
       ctx.lineWidth=3.4; ctx.strokeStyle=INK; ctx.strokeText(rank,bx+(bw>>1),ty); ctx.fillStyle='#fff8ec'; ctx.fillText(rank,bx+(bw>>1),ty);
-      if(tier>=4){ const w2=tw(rank,2), N=god?14:(tier>=5?9:6);
+      if(tier>=5){ const w2=tw(rank,2), N=god?14:(tier>=6?9:6);
         for(let k=0;k<N;k++){ const ph=(t*(god?3.0:2.2)+k*0.31)%1; if(ph>(god?0.8:0.62)) continue;
           const span=god?bw-10:w2+10, sx=(god?bx+5:bx+(bw>>1)-(w2>>1)-5)+((k*47)%span), sy=y+4+((k*29)%(bh-8)),
-                c2=god?(k%3===0?'#fff':rbHue(t*200+k*47)):((k%2)?'#fff':(tier>=5?'#e5d4ff':'#fff3b0')), r2=god?(ph<0.25?1.6:(ph<0.5?3.4:2.4)):(ph<0.3?1.6:2.8);
+                c2=god?(k%3===0?'#fff':rbHue(t*200+k*47)):((k%2)?'#fff':(tier>=6?'#e5d4ff':'#fff3b0')), r2=god?(ph<0.25?1.6:(ph<0.5?3.4:2.4)):(ph<0.3?1.6:2.8);
           ctx.fillStyle=c2; ctx.beginPath(); ctx.moveTo(sx,sy-r2); ctx.quadraticCurveTo(sx,sy,sx+r2,sy); ctx.quadraticCurveTo(sx,sy,sx,sy+r2); ctx.quadraticCurveTo(sx,sy,sx-r2,sy); ctx.quadraticCurveTo(sx,sy,sx,sy-r2); ctx.fill(); } }
       ctx.restore();
     } y+=29;
