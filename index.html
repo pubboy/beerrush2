@@ -577,7 +577,10 @@ function badSfx(){      // BAD 판정 효과음: 하강 버저 + 쿵 + 거친 �
   tone(240,0.16,'square',0.08,160,0); tone(170,0.22,'square',0.08,90,0.15); tone(70,0.45,'sawtooth',0.1,35,0);
   if(AC) noiseHit(AC.currentTime,0.22,0.3,500);
 }
+let chanceResume=null;      // 죽은 순간의 라운드 남은 시간·케그 계획·해피아워 여부 (보너스 페이지 통과 후 이어서 시작)
 function startChance(){
+  chanceResume={left:roundLeft,keg:kegPlan.slice(),rushDone:rushDone,round:round};
+  if(kegOut>=0&&!keg.on) chanceResume.keg.unshift(ROUND_T-roundLeft+4);      // 탭에 케그 표시만 떠 있던 중이면 아직 안 쓴 것으로 되돌림
   chanceUsed=true; dying=0; resetInputs(); stopMusic(); paused=false; chCapture(); vib(VIB_SWIRL_OUT);
   for(const g of glasses){ g.wasPouring=false; g.pressT=0; g.pressBeer=0; g.pressFoam=0; }
   for(let i=0;i<4;i++) pourSnd(i,false,1,0,0);      // 따르던 소리가 기회 페이지까지 이어지지 않도록 끊음
@@ -718,8 +721,10 @@ function chanceTap(p){
 }
 function retryRound(){
   initAudio(); resetInputs(); paused=false; state='play';
-  fasterT=0; lives=3; roundLeft=ROUND_T; customers=[]; floaters=[]; parts=[]; combo=0; rush=null; rushDone=false; queue=[]; shakeT=0; flashT=0; overT=0;
-  beginRound(round); introPending=0; pendingTut=0; hold=0; holdCust=null;      // 같은 라운드를 목숨 3개로 다시 시작
+  const rs=(chanceResume&&chanceResume.round===round)?chanceResume:null; chanceResume=null;
+  fasterT=0; lives=3; roundLeft=rs?Math.min(ROUND_T,Math.max(5,rs.left)):ROUND_T; customers=[]; floaters=[]; parts=[]; combo=0; rush=null; rushDone=rs?rs.rushDone:false; queue=[]; shakeT=0; flashT=0; overT=0;
+  beginRound(round); introPending=0; pendingTut=0; hold=0; holdCust=null;
+  if(rs&&round>=4) kegPlan=rs.keg.slice();      // 죽었던 시간부터 이어서: 이미 터진 케그는 다시 안 나오고 남은 케그만      // 같은 라운드를 목숨 3개로 다시 시작
   spawnT=1.0; bannerT=2.0; bannerText='ROUND '+round; bannerSub='LAST CHANCE! GO!GO!';
   if(sfxBus){ try{ sfxBus.gain.cancelScheduledValues(AC.currentTime); sfxBus.gain.setValueAtTime(1,AC.currentTime); }catch(e){} }
 }
@@ -1879,7 +1884,7 @@ function logoSticker(){ if(LOGOX) return LOGOX; const im=IMG_TLOGO, u=im.width/1
   g.globalAlpha=1; const dark=sil('#231614');
   grow(dark,5.6*u,4*u); grow(dark,5.6*u,0); grow(sil('#ffffff'),3.8*u,0); grow(dark,1.2*u,0); g.drawImage(im,P,P);
   return LOGOX={c:out,P}; }
-const GAME_VER='3.3';      // 게임 버전: 코드를 수정해 올릴 때마다 0.1씩 올림 (2.9 다음은 3.0)
+const GAME_VER='3.4';      // 게임 버전: 코드를 수정해 올릴 때마다 0.1씩 올림 (2.9 다음은 3.0)
 function roundTag(){ return round>4?'ROUND '+round:'ROUND '+round+'/4'; }
 function drawTitle(){
   if(t-ttlSeen>0.3||t<ttlSeen||!SP.ready) ttl0=t; ttlSeen=t;      // 그림이 다 준비된 뒤부터 등장 연출
@@ -3038,7 +3043,7 @@ function startGame(tutorial){
   tutLife=null; rushOn=false; kegReset();
   initAudio(); resetInputs(); paused=false; recFile=null; recPrep=false; recBtns=null; rcpGen++; rcpNo=0; rcpState=''; cpReset();
   if(sfxBus){ try{ sfxBus.gain.cancelScheduledValues(AC.currentTime); sfxBus.gain.setValueAtTime(1,AC.currentTime); }catch(e){} }
-  chanceUsed=false; state='play'; tips=0; lives=3; round=1; roundLeft=ROUND_T; customers=[]; floaters=[]; parts=[]; combo=0; rush=null; rushDone=false; comboSeen=0;
+  chanceResume=null; chanceUsed=false; state='play'; tips=0; lives=3; round=1; roundLeft=ROUND_T; customers=[]; floaters=[]; parts=[]; combo=0; rush=null; rushDone=false; comboSeen=0;
   servedOnce=false; hintM={c:null,t:0,done:false}; hintS={c:null,t:0,done:false}; hintP={c:null,t:0,done:false}; hintC={c:null,t:0,done:false}; crazySeen=false; lastSp=''; queue=[]; newStats();
   for(const g of glasses){Object.assign(g,{state:'idle',kind:'beer',beer:0,foam:0,pressT:0,pressBeer:0,pressFoam:0,locked:false,needRelease:false,wasPouring:false,idleT:0,cust:null,hp:0});}
   fasterT=0; spawnT=0.5; bannerT=1.8; bannerText='ROUND 1'; bannerSub=''; lastTipT=0; shakeT=0; overT=0; flashT=0;
